@@ -1,0 +1,6 @@
+{
+  "name": "Invoice Calculator",
+  "description": "A clever invoice calculator that applies tier-based rates and seamlessly factor in adjustable bonus products.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
