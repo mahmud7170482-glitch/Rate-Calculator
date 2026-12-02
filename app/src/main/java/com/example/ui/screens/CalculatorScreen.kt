@@ -42,10 +42,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -340,31 +343,17 @@ private fun DisplayPanel(viewModel: CalculatorViewModel, currentValue: Double?) 
             )
             Spacer(Modifier.height(6.dp))
             val shown = currentValue?.let { CalcEngine.toDisplay(it) } ?: viewModel.expression
-            Text(
-                text = shown,
-                fontSize = if (shown.length > 12) 44.sp else 64.sp,
-                fontWeight = FontWeight.Bold,
-                color = ResultText,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            AutoFitText(
+                text = AnnotatedString(shown),
+                maxFontSize = 64f,
                 modifier = Modifier.fillMaxWidth().testTag("calc_expression")
             )
         } else {
             val expression = viewModel.expression
             val formatted = if (expression.isEmpty()) AnnotatedString("0") else formatExpression(expression, operatorColor = AccentBlue)
-            Text(
+            AutoFitText(
                 text = formatted,
-                fontSize = when {
-                    formatted.length > 18 -> 32.sp
-                    formatted.length > 11 -> 42.sp
-                    else -> 72.sp
-                },
-                fontWeight = FontWeight.Bold,
-                color = ResultText,
-                textAlign = TextAlign.End,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+                maxFontSize = 72f,
                 modifier = Modifier.fillMaxWidth().testTag("calc_expression")
             )
             Spacer(Modifier.height(6.dp))
@@ -378,6 +367,46 @@ private fun DisplayPanel(viewModel: CalculatorViewModel, currentValue: Double?) 
                 modifier = Modifier.fillMaxWidth().testTag("calc_preview")
             )
         }
+    }
+}
+
+/**
+ * Big bold display text that shrinks to fit on one line.
+ * Only if it still doesn't fit at the smallest size does it wrap (with proper line spacing).
+ */
+@Composable
+private fun AutoFitText(
+    text: AnnotatedString,
+    maxFontSize: Float,
+    modifier: Modifier = Modifier,
+    minFontSize: Float = 30f
+) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
+        val maxWidthPx = with(density) { maxWidth.toPx() }
+        var size = maxFontSize
+        while (size > minFontSize) {
+            val width = measurer.measure(
+                text = text,
+                style = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                softWrap = false
+            ).size.width
+            if (width <= maxWidthPx) break
+            size -= 2f
+        }
+        Text(
+            text = text,
+            fontSize = size.sp,
+            lineHeight = (size * 1.15f).sp,
+            fontWeight = FontWeight.Bold,
+            color = ResultText,
+            textAlign = TextAlign.End,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
