@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -379,30 +380,39 @@ private fun AutoFitText(
     text: AnnotatedString,
     maxFontSize: Float,
     modifier: Modifier = Modifier,
-    minFontSize: Float = 30f
+    minFontSize: Float = 24f
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
-        val maxWidthPx = with(density) { maxWidth.toPx() }
-        var size = maxFontSize
-        while (size > minFontSize) {
-            val width = measurer.measure(
-                text = text,
-                style = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold),
-                maxLines = 1,
-                softWrap = false
-            ).size.width
-            if (width <= maxWidthPx) break
-            size -= 2f
-        }
-        Text(
-            text = text,
-            fontSize = size.sp,
-            lineHeight = (size * 1.15f).sp,
+    // Use exactly the same style for measuring and drawing, so the fit is accurate
+    val baseStyle = LocalTextStyle.current.merge(
+        TextStyle(
             fontWeight = FontWeight.Bold,
             color = ResultText,
             textAlign = TextAlign.End,
+            letterSpacing = 0.sp
+        )
+    )
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
+        // Small safety margin so the last digit never gets pushed to a new line
+        val maxWidthPx = with(density) { maxWidth.toPx() } * 0.97f
+        val fitted = remember(text, maxWidthPx, maxFontSize) {
+            var size = maxFontSize
+            while (size > minFontSize) {
+                val width = measurer.measure(
+                    text = text,
+                    style = baseStyle.copy(fontSize = size.sp, lineHeight = (size * 1.15f).sp),
+                    maxLines = 1,
+                    softWrap = false
+                ).size.width
+                if (width <= maxWidthPx) break
+                size -= 2f
+            }
+            size
+        }
+        Text(
+            text = text,
+            style = baseStyle.copy(fontSize = fitted.sp, lineHeight = (fitted * 1.15f).sp),
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
