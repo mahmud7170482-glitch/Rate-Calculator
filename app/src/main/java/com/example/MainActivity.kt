@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.database.Doctor
 import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.glass
 import com.example.ui.viewmodel.AddDoctorState
 import com.example.ui.viewmodel.BonusProduct
 import com.example.ui.viewmodel.DoctorViewModel
@@ -57,9 +59,9 @@ import java.util.Calendar
 import kotlinx.coroutines.launch
 
 // Custom Doctor Indigo & Purple Brand Colors (recreating HTML styling: --primary, --secondary)
-val DoctorIndigo = Color(0xFF4F46E5)
-val DoctorPurple = Color(0xFF8B5CF6)
-val DoctorBg = Color(0xFFF3F4F6)
+val DoctorIndigo = Color(0xFF1565E8)
+val DoctorPurple = Color(0xFF0A47C2)
+val DoctorBg = Color.Transparent
 val ServiceGoldBg = Color(0xFFFFFBEB)
 val ServiceGoldBorder = Color(0xFFFDE68A)
 val ServiceGoldText = Color(0xFFB45309)
@@ -93,123 +95,103 @@ fun MainAppContainer(
 ) {
     var selectedTab by remember { mutableIntStateOf(4) } // 4: Calculator (first, default), 0: Invoice, 1: Doctors, 2: Opsonin, 3: Settings
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize().testTag("main_scaffold_root"),
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp,
-                modifier = Modifier.testTag("app_navigation_bar")
-            ) {
-                NavigationBarItem(
-                    selected = selectedTab == 4,
-                    onClick = { selectedTab = 4 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Calculator"
-                        )
-                    },
-                    label = { NavLabel("Calculator") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color(0xFF10B981),
-                        selectedTextColor = Color(0xFF10B981),
-                        unselectedIconColor = Color.Gray,
-                        unselectedTextColor = Color.Gray,
-                        indicatorColor = Color(0xFF10B981).copy(alpha = 0.15f)
-                    ),
-                    modifier = Modifier.testTag("nav_calculator")
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Invoice Calculator"
-                        )
-                    },
-                    label = { NavLabel("Invoice") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        unselectedIconColor = Color.Gray,
-                        unselectedTextColor = Color.Gray,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                    modifier = Modifier.testTag("nav_invoice_calc")
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = "Doctor Directory"
-                        )
-                    },
-                    label = { NavLabel("Doctors") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = DoctorIndigo,
-                        selectedTextColor = DoctorIndigo,
-                        unselectedIconColor = Color.Gray,
-                        unselectedTextColor = Color.Gray,
-                        indicatorColor = DoctorIndigo.copy(alpha = 0.15f)
-                    ),
-                    modifier = Modifier.testTag("nav_doctor_directory")
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.DateRange,
-                            contentDescription = "Opsonin LC Ledger"
-                        )
-                    },
-                    label = { NavLabel("Opsonin") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color(0xFF10B981),
-                        selectedTextColor = Color(0xFF10B981),
-                        unselectedIconColor = Color.Gray,
-                        unselectedTextColor = Color.Gray,
-                        indicatorColor = Color(0xFF10B981).copy(alpha = 0.15f)
-                    ),
-                    modifier = Modifier.testTag("nav_opsonin_lc")
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings"
-                        )
-                    },
-                    label = { NavLabel("Settings") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        unselectedIconColor = Color.Gray,
-                        unselectedTextColor = Color.Gray,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                    modifier = Modifier.testTag("nav_settings")
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Blue wave background shared by every tab
+        com.example.ui.theme.AppBackground()
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize().testTag("main_scaffold_root"),
+            containerColor = Color.Transparent,
+            bottomBar = {
+                GlassNavigationBar(
+                    selectedTab = selectedTab,
+                    onSelect = { selectedTab = it }
                 )
             }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+            ) {
+                when (selectedTab) {
+                    0 -> InvoiceCalculatorScreen(invoiceViewModel)
+                    1 -> DoctorDirectoryScreen(doctorViewModel)
+                    2 -> OpsoninLcScreen(opsoninViewModel)
+                    3 -> com.example.ui.screens.SettingsScreen(settingsViewModel)
+                    4 -> com.example.ui.screens.CalculatorScreen(calculatorViewModel, opsoninViewModel)
+                }
+            }
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
-                0 -> InvoiceCalculatorScreen(invoiceViewModel)
-                1 -> DoctorDirectoryScreen(doctorViewModel)
-                2 -> OpsoninLcScreen(opsoninViewModel)
-                3 -> com.example.ui.screens.SettingsScreen(settingsViewModel)
-                4 -> com.example.ui.screens.CalculatorScreen(calculatorViewModel, opsoninViewModel)
+    }
+}
+
+/** Floating frosted bottom bar with dividers, like the design mock-up. */
+@Composable
+private fun GlassNavigationBar(selectedTab: Int, onSelect: (Int) -> Unit) {
+    val tabs: List<Triple<Int, String, String>> = listOf(
+        Triple(4, "Calculator", "nav_calculator"),
+        Triple(0, "Invoice", "nav_invoice_calc"),
+        Triple(1, "Doctors", "nav_doctor_directory"),
+        Triple(2, "Opsonin", "nav_opsonin_lc"),
+        Triple(3, "Settings", "nav_settings")
+    )
+    val barShape = RoundedCornerShape(28.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .glass(barShape, elevation = 10.dp)
+            .padding(vertical = 8.dp)
+            .testTag("app_navigation_bar"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        tabs.forEachIndexed { index, (id, label, tag) ->
+            if (index > 0) {
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(36.dp)
+                        .background(com.example.ui.theme.Glass.BlueLight)
+                )
+            }
+            val selected = selectedTab == id
+            val tint = if (selected) com.example.ui.theme.Glass.Blue else com.example.ui.theme.Glass.Ink.copy(alpha = 0.75f)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onSelect(id) }
+                    .padding(vertical = 4.dp)
+                    .testTag(tag),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selected) com.example.ui.theme.Glass.BlueLight else Color.Transparent)
+                        .padding(horizontal = 14.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when (id) {
+                        4 -> com.example.ui.theme.CalculatorGlyph(color = tint, modifier = Modifier.size(24.dp))
+                        else -> Icon(
+                            imageVector = when (id) {
+                                0 -> Icons.AutoMirrored.Filled.List
+                                1 -> Icons.Default.Person
+                                2 -> Icons.Default.DateRange
+                                else -> Icons.Default.Settings
+                            },
+                            contentDescription = label,
+                            tint = tint,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                NavLabel(text = label, color = tint, selected = selected)
             }
         }
     }
@@ -217,11 +199,12 @@ fun MainAppContainer(
 
 /** Bottom bar label: one line, small enough that all five tabs fit. */
 @Composable
-private fun NavLabel(text: String) {
+private fun NavLabel(text: String, color: Color, selected: Boolean) {
     Text(
         text = text,
+        color = color,
         fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
         maxLines = 1,
         softWrap = false,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -650,7 +633,7 @@ fun InvoiceCalculatorScreen(viewModel: InvoiceViewModel) {
                     .fillMaxWidth()
                     .padding(vertical = 4.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = Color(0xFF0F172A) // Dark slate background to match #2c3e50 style
+                    containerColor = Color(0xFF0B3A8F) // Dark slate background to match #2c3e50 style
                 ),
                 shape = RoundedCornerShape(16.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
@@ -685,7 +668,7 @@ fun InvoiceCalculatorScreen(viewModel: InvoiceViewModel) {
                         fontSize = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace,
-                        color = Color(0xFF10B981), // Emerald bright total representation
+                        color = Color(0xFF1565E8), // Emerald bright total representation
                         modifier = Modifier.testTag("final_invoice_total_display")
                     )
                 }
@@ -891,7 +874,7 @@ fun DoctorDirectoryScreen(viewModel: DoctorViewModel) {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(50.dp))
-                    .background(Color(0xFFE0E7FF)) // Soft light blue-purple
+                    .background(Color(0xFFDCE8FF)) // Soft light blue-purple
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -1011,10 +994,10 @@ fun DoctorDirectoryScreen(viewModel: DoctorViewModel) {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (importStatusSuccess) Color(0xFFDEF7EC) else Color(0xFFFDE8E8))
+                        .background(if (importStatusSuccess) Color(0xFFDCE8FF) else Color(0xFFFDE8E8))
                         .border(
                             width = 1.dp,
-                            color = if (importStatusSuccess) Color(0xFF31C68D) else Color(0xFFF05252),
+                            color = if (importStatusSuccess) Color(0xFF2F7BFF) else Color(0xFFF05252),
                             shape = RoundedCornerShape(8.dp)
                         )
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1023,7 +1006,7 @@ fun DoctorDirectoryScreen(viewModel: DoctorViewModel) {
                 ) {
                     Text(
                         text = msg,
-                        color = if (importStatusSuccess) Color(0xFF03543F) else Color(0xFF9B1C1C),
+                        color = if (importStatusSuccess) Color(0xFF0A47C2) else Color(0xFF9B1C1C),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f)
@@ -1035,7 +1018,7 @@ fun DoctorDirectoryScreen(viewModel: DoctorViewModel) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Dismiss",
-                            tint = if (importStatusSuccess) Color(0xFF03543F) else Color(0xFF9B1C1C),
+                            tint = if (importStatusSuccess) Color(0xFF0A47C2) else Color(0xFF9B1C1C),
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -1890,17 +1873,14 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF9FAFB))
+            .background(Color.Transparent)
     ) {
-        // App Header Banner matching CSS Green style
+        // App Header Banner in the blue glass style
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(Color(0xFF047857), Color(0xFF10B981))
-                    )
-                )
+                .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                .background(com.example.ui.theme.Glass.HeaderBrush)
                 .padding(vertical = 16.dp, horizontal = 20.dp)
         ) {
             Column {
@@ -2009,8 +1989,8 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFECFDF5)),
-            border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF4FF)),
+            border = BorderStroke(1.dp, Color(0xFFB9D1FF)),
             shape = RoundedCornerShape(12.dp)
         ) {
             Row(
@@ -2024,14 +2004,14 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                     Text(
                         text = "Total Opsonin LC Taka",
                         fontSize = 12.sp,
-                        color = Color(0xFF047857),
+                        color = Color(0xFF0A47C2),
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = if (totalTaka % 1.0 == 0.0) totalTaka.toLong().toString() else "%.2f".format(totalTaka),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Black,
-                        color = Color(0xFF065F46)
+                        color = Color(0xFF0A47C2)
                     )
                 }
 
@@ -2044,7 +2024,7 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                             feedbackMessage = "Opsonin database records saved successfully!"
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF057857)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565E8)),
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.testTag("manual_save_opsonin_button")
@@ -2068,10 +2048,10 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (feedbackSuccess) Color(0xFFDEF7EC) else Color(0xFFFDE8E8))
+                    .background(if (feedbackSuccess) Color(0xFFDCE8FF) else Color(0xFFFDE8E8))
                     .border(
                         width = 1.dp,
-                        color = if (feedbackSuccess) Color(0xFF31C68D) else Color(0xFFF05252),
+                        color = if (feedbackSuccess) Color(0xFF2F7BFF) else Color(0xFFF05252),
                         shape = RoundedCornerShape(8.dp)
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -2080,7 +2060,7 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
             ) {
                 Text(
                     text = msg,
-                    color = if (feedbackSuccess) Color(0xFF03543F) else Color(0xFF9B1C1C),
+                    color = if (feedbackSuccess) Color(0xFF0A47C2) else Color(0xFF9B1C1C),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
@@ -2092,7 +2072,7 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Dismiss feedback",
-                        tint = if (feedbackSuccess) Color(0xFF03543F) else Color(0xFF9B1C1C),
+                        tint = if (feedbackSuccess) Color(0xFF0A47C2) else Color(0xFF9B1C1C),
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -2144,8 +2124,8 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                     .defaultMinSize(minHeight = 40.dp)
                     .testTag("export_opsonin_csv"),
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, Color(0xFF057857)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF047857))
+                border = BorderStroke(1.dp, Color(0xFF1565E8)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0A47C2))
             ) {
                 Icon(imageVector = Icons.Default.Share, contentDescription = "Download CSV", modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
@@ -2194,13 +2174,13 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .background(Color(0xFFE6F4EA), shape = CircleShape)
+                                    .background(Color(0xFFDCE8FF), shape = CircleShape)
                             ) {
                                 Text(
                                     text = day.toString(),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
-                                    color = Color(0xFF137333)
+                                    color = Color(0xFF0A47C2)
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -2239,7 +2219,7 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.Black,
                                 unfocusedTextColor = Color.Black,
-                                focusedBorderColor = Color(0xFF10B981),
+                                focusedBorderColor = Color(0xFF1565E8),
                                 unfocusedBorderColor = Color.LightGray.copy(alpha = 0.5f),
                             ),
                             modifier = Modifier

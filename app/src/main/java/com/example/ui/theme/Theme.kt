@@ -34,11 +34,19 @@ private val LightColorScheme = lightColorScheme(
     onTertiary = EmeraldSurface,
     onBackground = EmeraldTextDark,
     onSurface = EmeraldTextDark,
+    primaryContainer = androidx.compose.ui.graphics.Color(0xFFDCE8FF),
+    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF0A47C2),
+    secondaryContainer = androidx.compose.ui.graphics.Color(0xFFE3EDFF),
+    onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFF0A47C2),
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFFEEF4FF),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF5B6B8C),
+    outline = androidx.compose.ui.graphics.Color(0xFFB9CCEB),
+    outlineVariant = androidx.compose.ui.graphics.Color(0xFFD6E2F7),
 )
 
 @Composable
 fun MyApplicationTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false, // Always the light blue glass theme
     dynamicColor: Boolean = false, // Set to false to ensure our premium emerald theme shines
     content: @Composable () -> Unit,
 ) {

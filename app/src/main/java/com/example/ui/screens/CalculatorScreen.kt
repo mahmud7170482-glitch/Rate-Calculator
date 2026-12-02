@@ -50,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.Glass
+import com.example.ui.theme.glass
 import com.example.ui.viewmodel.CalcEngine
 import com.example.ui.viewmodel.CalcHistoryItem
 import com.example.ui.viewmodel.CalculatorViewModel
@@ -59,18 +61,12 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// Colours matched to the phone's stock calculator
-private val CalcScreenBg = Color(0xFFF8F8F8)
-private val KeyBg = Color(0xFFF0F0F0)
-private val OperatorKeyBg = Color(0xFFE4E9EE)
-private val EqualsKeyBg = Color(0xFF2C5F8D)
-private val AccentBlue = Color(0xFF2C5F8D)
-private val DigitText = Color(0xFF3A3A3A)
-private val MemoryText = Color(0xFF8C8C8C)
-private val ResultText = Color(0xFF1F1F1F)
-private val OpsoninGreen = Color(0xFF10B981)
-private val HistoryPanelBg = Color(0xFFF0F0F0)
-private val HistoryClearBg = Color(0xFFE4E9EE)
+// Blue glass palette (shared with the rest of the app)
+private val AccentBlue = Glass.Blue
+private val DigitText = Glass.Ink
+private val MemoryText = Glass.Muted
+private val ResultText = Glass.Ink
+private val HistoryClearBg = Glass.BlueLight
 
 private enum class KeyStyle { Memory, Function, Operator, Digit, Equals }
 
@@ -111,31 +107,23 @@ fun CalculatorScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(CalcScreenBg)
     ) {
         // Size the round keys to fit both the width and the height of the screen
         val gap = 12.dp
         val sidePadding = 20.dp
         val byWidth = (maxWidth - sidePadding * 2 - gap * 3) / 4
-        val byHeight = (maxHeight * 0.64f - gap * 5) / 6
-        val keySize: Dp = if (byWidth < byHeight) byWidth else byHeight
+        val byHeight = (maxHeight * 0.62f - gap * 5) / 6
+        // Keys are slightly wider than tall (soft ovals), like the design
+        val keyW: Dp = byWidth
+        val keyH: Dp = if (byWidth * 0.86f < byHeight) byWidth * 0.86f else byHeight
 
         Column(modifier = Modifier.fillMaxSize()) {
-
-            /* ---------- Display (always visible) ---------- */
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                DisplayPanel(viewModel, currentValue)
-            }
 
             /* ---------- Toolbar: history toggle + add to Opsonin ---------- */
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = sidePadding, vertical = 6.dp),
+                    .padding(start = sidePadding - 4.dp, end = sidePadding, top = 14.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -147,7 +135,7 @@ fun CalculatorScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     // Clock while the keypad shows, calculator icon while history is open
-                    if (showHistory) KeypadIcon(color = MemoryText) else HistoryIcon(color = MemoryText)
+                    if (showHistory) KeypadIcon(color = Glass.Ink) else HistoryIcon(color = Glass.Ink)
                 }
 
                 if (viewModel.memory != null) {
@@ -167,8 +155,7 @@ fun CalculatorScreen(
                 val canAdd = currentValue != null && currentValue != 0.0
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (canAdd) OpsoninGreen else KeyBg)
+                        .glass(RoundedCornerShape(50), elevation = 6.dp)
                         .clickable(enabled = canAdd) { currentValue?.let { pickDateAndAdd(it) } }
                         .padding(horizontal = 14.dp, vertical = 9.dp)
                         .testTag("calc_add_to_opsonin"),
@@ -177,17 +164,26 @@ fun CalculatorScreen(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = null,
-                        tint = if (canAdd) Color.White else MemoryText,
+                        tint = if (canAdd) Glass.BlueDark else MemoryText,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = "Opsonin LC",
-                        color = if (canAdd) Color.White else MemoryText,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
+                        color = if (canAdd) Glass.BlueDark else MemoryText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
+            }
+
+            /* ---------- Display (always visible) ---------- */
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                DisplayPanel(viewModel, currentValue)
             }
 
             /* ---------- Keypad (or History + operator column) ---------- */
@@ -208,8 +204,8 @@ fun CalculatorScreen(
 
             if (showHistory) {
                 // History covers the left three columns; operators stay on the right
-                val panelWidth = keySize * 3 + gap * 2
-                val panelHeight = keySize * 6 + gap * 5
+                val panelWidth = keyW * 3 + gap * 2
+                val panelHeight = keyH * 6 + gap * 5
                 Row(
                     modifier = keypadModifier,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -234,7 +230,7 @@ fun CalculatorScreen(
                             "+" to KeyStyle.Operator,
                             "=" to KeyStyle.Equals
                         ).forEach { (label, style) ->
-                            CalcKey(label = label, style = style, size = keySize, onClick = { onKeyPress(label) })
+                            CalcKey(label = label, style = style, width = keyW, height = keyH, onClick = { onKeyPress(label) })
                         }
                     }
                 }
@@ -257,7 +253,7 @@ fun CalculatorScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             row.forEach { (label, style) ->
-                                CalcKey(label = label, style = style, size = keySize, onClick = { onKeyPress(label) })
+                                CalcKey(label = label, style = style, width = keyW, height = keyH, onClick = { onKeyPress(label) })
                             }
                         }
                     }
@@ -326,8 +322,8 @@ private fun DisplayPanel(viewModel: CalculatorViewModel, currentValue: Double?) 
             val shown = currentValue?.let { CalcEngine.toDisplay(it) } ?: viewModel.expression
             Text(
                 text = shown,
-                fontSize = if (shown.length > 12) 40.sp else 56.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = if (shown.length > 12) 44.sp else 64.sp,
+                fontWeight = FontWeight.Bold,
                 color = ResultText,
                 textAlign = TextAlign.End,
                 maxLines = 1,
@@ -336,15 +332,15 @@ private fun DisplayPanel(viewModel: CalculatorViewModel, currentValue: Double?) 
             )
         } else {
             val expression = viewModel.expression
-            val formatted = formatExpression(expression, operatorColor = AccentBlue)
+            val formatted = if (expression.isEmpty()) AnnotatedString("0") else formatExpression(expression, operatorColor = AccentBlue)
             Text(
                 text = formatted,
                 fontSize = when {
                     formatted.length > 18 -> 32.sp
                     formatted.length > 11 -> 42.sp
-                    else -> 56.sp
+                    else -> 72.sp
                 },
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
                 color = ResultText,
                 textAlign = TextAlign.End,
                 maxLines = 3,
@@ -378,8 +374,7 @@ private fun HistoryPanel(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(HistoryPanelBg)
+            .glass(RoundedCornerShape(24.dp), elevation = 6.dp)
     ) {
         if (history.isEmpty()) {
             Box(
@@ -463,28 +458,28 @@ private fun HistoryPanel(
 }
 
 @Composable
-private fun CalcKey(label: String, style: KeyStyle, size: Dp, onClick: () -> Unit) {
-    val bg = when (style) {
-        KeyStyle.Operator -> OperatorKeyBg
-        KeyStyle.Equals -> EqualsKeyBg
-        else -> KeyBg
+private fun CalcKey(label: String, style: KeyStyle, width: Dp, height: Dp, onClick: () -> Unit) {
+    val isPrimary = style == KeyStyle.Equals || label == "AC"
+    val brush = when {
+        isPrimary -> Glass.PrimaryBrush
+        style == KeyStyle.Operator -> Glass.SoftBrush
+        else -> Glass.FrostBrush
     }
-    val fg = when (style) {
-        KeyStyle.Memory -> MemoryText
-        KeyStyle.Function, KeyStyle.Operator -> AccentBlue
-        KeyStyle.Digit -> DigitText
-        KeyStyle.Equals -> Color.White
+    val fg = when {
+        isPrimary -> Color.White
+        style == KeyStyle.Function || style == KeyStyle.Operator -> AccentBlue
+        else -> DigitText
     }
+    val unit = if (width < height) width else height
     val fontScale = when {
-        style == KeyStyle.Memory -> 0.34f
-        label == "AC" || label == "+/−" -> 0.32f
-        else -> 0.40f
+        style == KeyStyle.Memory -> 0.36f
+        label == "AC" || label == "+/−" -> 0.36f
+        else -> 0.44f
     }
     Box(
         modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(bg)
+            .size(width = width, height = height)
+            .glass(RoundedCornerShape(50), elevation = if (isPrimary) 10.dp else 6.dp, brush = brush)
             .clickable(onClick = onClick)
             .testTag("calc_key_$label"),
         contentAlignment = Alignment.Center
@@ -492,8 +487,8 @@ private fun CalcKey(label: String, style: KeyStyle, size: Dp, onClick: () -> Uni
         Text(
             text = label,
             color = fg,
-            fontSize = (size.value * fontScale).sp,
-            fontWeight = if (style == KeyStyle.Digit) FontWeight.Medium else FontWeight.Normal
+            fontSize = (unit.value * fontScale).sp,
+            fontWeight = FontWeight.Bold
         )
     }
 }
