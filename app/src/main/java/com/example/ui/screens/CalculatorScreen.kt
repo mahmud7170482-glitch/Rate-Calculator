@@ -4,7 +4,9 @@ import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,7 +40,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -230,7 +234,15 @@ fun CalculatorScreen(
                             "+" to KeyStyle.Operator,
                             "=" to KeyStyle.Equals
                         ).forEach { (label, style) ->
-                            CalcKey(label = label, style = style, width = keyW, height = keyH, onClick = { onKeyPress(label) })
+                            CalcKey(
+                                label = label,
+                                style = style,
+                                width = keyW,
+                                height = keyH,
+                                onClick = { onKeyPress(label) },
+                                // Long-press ⌫ clears everything (same as AC)
+                                onLongClick = if (label == "⌫") ({ viewModel.onKey("AC") }) else null
+                            )
                         }
                     }
                 }
@@ -253,7 +265,15 @@ fun CalculatorScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             row.forEach { (label, style) ->
-                                CalcKey(label = label, style = style, width = keyW, height = keyH, onClick = { onKeyPress(label) })
+                                CalcKey(
+                                label = label,
+                                style = style,
+                                width = keyW,
+                                height = keyH,
+                                onClick = { onKeyPress(label) },
+                                // Long-press ⌫ clears everything (same as AC)
+                                onLongClick = if (label == "⌫") ({ viewModel.onKey("AC") }) else null
+                            )
                             }
                         }
                     }
@@ -457,8 +477,17 @@ private fun HistoryPanel(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CalcKey(label: String, style: KeyStyle, width: Dp, height: Dp, onClick: () -> Unit) {
+private fun CalcKey(
+    label: String,
+    style: KeyStyle,
+    width: Dp,
+    height: Dp,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
+) {
+    val haptics = LocalHapticFeedback.current
     val isPrimary = style == KeyStyle.Equals || label == "AC"
     val brush = when {
         isPrimary -> Glass.PrimaryBrush
@@ -480,7 +509,15 @@ private fun CalcKey(label: String, style: KeyStyle, width: Dp, height: Dp, onCli
         modifier = Modifier
             .size(width = width, height = height)
             .glass(RoundedCornerShape(50), elevation = if (isPrimary) 10.dp else 6.dp, brush = brush)
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick?.let { action ->
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        action()
+                    }
+                }
+            )
             .testTag("calc_key_$label"),
         contentAlignment = Alignment.Center
     ) {
