@@ -186,10 +186,12 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     /* ---------- History ---------- */
 
-    fun useHistoryItem(item: CalcHistoryItem) {
-        expression = item.result
-        lastExpression = item.expression
-        justEvaluated = true
+    /**
+     * Puts a history result into the current calculation, like the stock calculator:
+     * "200+" then tapping 425.75 gives "200+425.75".
+     */
+    fun insertHistoryResult(item: CalcHistoryItem) {
+        insertNumber(item.result)
     }
 
     fun clearHistory() {

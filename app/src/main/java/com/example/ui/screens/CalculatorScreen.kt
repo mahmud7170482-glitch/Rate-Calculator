@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,10 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +40,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -66,6 +69,8 @@ private val DigitText = Color(0xFF3A3A3A)
 private val MemoryText = Color(0xFF8C8C8C)
 private val ResultText = Color(0xFF1F1F1F)
 private val OpsoninGreen = Color(0xFF10B981)
+private val HistoryPanelBg = Color(0xFFF0F0F0)
+private val HistoryClearBg = Color(0xFFE4E9EE)
 
 private enum class KeyStyle { Memory, Function, Operator, Digit, Equals }
 
@@ -117,27 +122,16 @@ fun CalculatorScreen(
 
         Column(modifier = Modifier.fillMaxSize()) {
 
-            /* ---------- Display or History ---------- */
+            /* ---------- Display (always visible) ---------- */
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                if (showHistory) {
-                    HistoryPanel(
-                        history = viewModel.history,
-                        onPick = {
-                            viewModel.useHistoryItem(it)
-                            showHistory = false
-                        },
-                        onClear = { viewModel.clearHistory() }
-                    )
-                } else {
-                    DisplayPanel(viewModel, currentValue)
-                }
+                DisplayPanel(viewModel, currentValue)
             }
 
-            /* ---------- Toolbar: history + add to Opsonin ---------- */
+            /* ---------- Toolbar: history toggle + add to Opsonin ---------- */
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -148,12 +142,12 @@ fun CalculatorScreen(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(if (showHistory) OperatorKeyBg else Color.Transparent)
                         .clickable { showHistory = !showHistory }
                         .testTag("calc_history_toggle"),
                     contentAlignment = Alignment.Center
                 ) {
-                    HistoryIcon(color = if (showHistory) AccentBlue else MemoryText)
+                    // Clock while the keypad shows, calculator icon while history is open
+                    if (showHistory) KeypadIcon(color = MemoryText) else HistoryIcon(color = MemoryText)
                 }
 
                 if (viewModel.memory != null) {
@@ -196,48 +190,115 @@ fun CalculatorScreen(
                 }
             }
 
-            /* ---------- Keypad ---------- */
-            val rows: List<List<Pair<String, KeyStyle>>> = listOf(
-                listOf("mc" to KeyStyle.Memory, "m+" to KeyStyle.Memory, "m−" to KeyStyle.Memory, "mr" to KeyStyle.Memory),
-                listOf("AC" to KeyStyle.Function, "⌫" to KeyStyle.Function, "+/−" to KeyStyle.Function, "÷" to KeyStyle.Operator),
-                listOf("7" to KeyStyle.Digit, "8" to KeyStyle.Digit, "9" to KeyStyle.Digit, "×" to KeyStyle.Operator),
-                listOf("4" to KeyStyle.Digit, "5" to KeyStyle.Digit, "6" to KeyStyle.Digit, "−" to KeyStyle.Operator),
-                listOf("1" to KeyStyle.Digit, "2" to KeyStyle.Digit, "3" to KeyStyle.Digit, "+" to KeyStyle.Operator),
-                listOf("%" to KeyStyle.Digit, "0" to KeyStyle.Digit, "." to KeyStyle.Digit, "=" to KeyStyle.Equals)
-            )
+            /* ---------- Keypad (or History + operator column) ---------- */
+            val onKeyPress: (String) -> Unit = { label ->
+                when (label) {
+                    "mc" -> viewModel.memoryClear()
+                    "m+" -> viewModel.memoryAdd()
+                    "m−" -> viewModel.memorySubtract()
+                    "mr" -> viewModel.memoryRecall()
+                    "+/−" -> viewModel.toggleSign()
+                    else -> viewModel.onKey(label)
+                }
+            }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = sidePadding, end = sidePadding, top = 6.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(gap)
-            ) {
-                rows.forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        row.forEach { (label, style) ->
-                            CalcKey(
-                                label = label,
-                                style = style,
-                                size = keySize,
-                                onClick = {
-                                    when (label) {
-                                        "mc" -> viewModel.memoryClear()
-                                        "m+" -> viewModel.memoryAdd()
-                                        "m−" -> viewModel.memorySubtract()
-                                        "mr" -> viewModel.memoryRecall()
-                                        "+/−" -> viewModel.toggleSign()
-                                        else -> viewModel.onKey(label)
-                                    }
-                                }
-                            )
+            val keypadModifier = Modifier
+                .fillMaxWidth()
+                .padding(start = sidePadding, end = sidePadding, top = 6.dp, bottom = 16.dp)
+
+            if (showHistory) {
+                // History covers the left three columns; operators stay on the right
+                val panelWidth = keySize * 3 + gap * 2
+                val panelHeight = keySize * 6 + gap * 5
+                Row(
+                    modifier = keypadModifier,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    HistoryPanel(
+                        history = viewModel.history,
+                        onPick = {
+                            viewModel.insertHistoryResult(it)
+                            showHistory = false
+                        },
+                        onClear = { viewModel.clearHistory() },
+                        modifier = Modifier
+                            .width(panelWidth)
+                            .height(panelHeight)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        listOf(
+                            "⌫" to KeyStyle.Function,
+                            "÷" to KeyStyle.Operator,
+                            "×" to KeyStyle.Operator,
+                            "−" to KeyStyle.Operator,
+                            "+" to KeyStyle.Operator,
+                            "=" to KeyStyle.Equals
+                        ).forEach { (label, style) ->
+                            CalcKey(label = label, style = style, size = keySize, onClick = { onKeyPress(label) })
+                        }
+                    }
+                }
+            } else {
+                val rows: List<List<Pair<String, KeyStyle>>> = listOf(
+                    listOf("mc" to KeyStyle.Memory, "m+" to KeyStyle.Memory, "m−" to KeyStyle.Memory, "mr" to KeyStyle.Memory),
+                    listOf("AC" to KeyStyle.Function, "⌫" to KeyStyle.Function, "+/−" to KeyStyle.Function, "÷" to KeyStyle.Operator),
+                    listOf("7" to KeyStyle.Digit, "8" to KeyStyle.Digit, "9" to KeyStyle.Digit, "×" to KeyStyle.Operator),
+                    listOf("4" to KeyStyle.Digit, "5" to KeyStyle.Digit, "6" to KeyStyle.Digit, "−" to KeyStyle.Operator),
+                    listOf("1" to KeyStyle.Digit, "2" to KeyStyle.Digit, "3" to KeyStyle.Digit, "+" to KeyStyle.Operator),
+                    listOf("%" to KeyStyle.Digit, "0" to KeyStyle.Digit, "." to KeyStyle.Digit, "=" to KeyStyle.Equals)
+                )
+                Column(
+                    modifier = keypadModifier,
+                    verticalArrangement = Arrangement.spacedBy(gap)
+                ) {
+                    rows.forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            row.forEach { (label, style) ->
+                                CalcKey(label = label, style = style, size = keySize, onClick = { onKeyPress(label) })
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Formats a raw expression for display: thousands separators on every number,
+ * and operators optionally coloured (blue on the main display).
+ */
+private fun formatExpression(expr: String, operatorColor: Color? = null): AnnotatedString {
+    fun group(number: String): String {
+        val dot = number.indexOf('.')
+        val intPart = if (dot >= 0) number.substring(0, dot) else number
+        val rest = if (dot >= 0) number.substring(dot) else ""
+        val grouped = intPart.reversed().chunked(3).joinToString(",").reversed()
+        return grouped + rest
+    }
+    return buildAnnotatedString {
+        val num = StringBuilder()
+        fun flush() {
+            if (num.isNotEmpty()) {
+                append(group(num.toString())); num.clear()
+            }
+        }
+        for (ch in expr) {
+            if (ch.isDigit() || ch == '.') {
+                num.append(ch)
+            } else {
+                flush()
+                if (operatorColor != null && ch in setOf('+', '−', '×', '÷')) {
+                    withStyle(SpanStyle(color = operatorColor)) { append(ch) }
+                } else {
+                    append(ch)
+                }
+            }
+        }
+        flush()
     }
 }
 
@@ -250,11 +311,10 @@ private fun DisplayPanel(viewModel: CalculatorViewModel, currentValue: Double?) 
         verticalArrangement = Arrangement.Bottom,
         horizontalAlignment = Alignment.End
     ) {
-        val expression = viewModel.expression
         if (viewModel.justEvaluated) {
-            // Show the calculation small, the answer big
+            // Calculation small on top, answer big below
             Text(
-                text = viewModel.lastExpression,
+                text = formatExpression(viewModel.lastExpression),
                 fontSize = 26.sp,
                 color = MemoryText,
                 textAlign = TextAlign.End,
@@ -263,10 +323,11 @@ private fun DisplayPanel(viewModel: CalculatorViewModel, currentValue: Double?) 
                 modifier = Modifier.fillMaxWidth().testTag("calc_previous")
             )
             Spacer(Modifier.height(6.dp))
-            val shown = currentValue?.let { "= " + CalcEngine.toDisplay(it) } ?: expression
+            val shown = currentValue?.let { CalcEngine.toDisplay(it) } ?: viewModel.expression
             Text(
                 text = shown,
                 fontSize = if (shown.length > 12) 40.sp else 56.sp,
+                fontWeight = FontWeight.Medium,
                 color = ResultText,
                 textAlign = TextAlign.End,
                 maxLines = 1,
@@ -274,13 +335,16 @@ private fun DisplayPanel(viewModel: CalculatorViewModel, currentValue: Double?) 
                 modifier = Modifier.fillMaxWidth().testTag("calc_expression")
             )
         } else {
+            val expression = viewModel.expression
+            val formatted = formatExpression(expression, operatorColor = AccentBlue)
             Text(
-                text = expression,
+                text = formatted,
                 fontSize = when {
-                    expression.length > 18 -> 32.sp
-                    expression.length > 11 -> 42.sp
+                    formatted.length > 18 -> 32.sp
+                    formatted.length > 11 -> 42.sp
                     else -> 56.sp
                 },
+                fontWeight = FontWeight.Medium,
                 color = ResultText,
                 textAlign = TextAlign.End,
                 maxLines = 3,
@@ -288,8 +352,9 @@ private fun DisplayPanel(viewModel: CalculatorViewModel, currentValue: Double?) 
                 modifier = Modifier.fillMaxWidth().testTag("calc_expression")
             )
             Spacer(Modifier.height(6.dp))
+            // Live answer underneath, like the stock calculator (no "=" sign)
             Text(
-                text = if (currentValue != null && viewModel.hasOperation) "= " + CalcEngine.toDisplay(currentValue) else "",
+                text = if (currentValue != null && expression.isNotEmpty()) CalcEngine.toDisplay(currentValue) else "",
                 fontSize = 26.sp,
                 color = MemoryText,
                 textAlign = TextAlign.End,
@@ -304,78 +369,95 @@ private fun DisplayPanel(viewModel: CalculatorViewModel, currentValue: Double?) 
 private fun HistoryPanel(
     history: List<CalcHistoryItem>,
     onPick: (CalcHistoryItem) -> Unit,
-    onClear: () -> Unit
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val timeFormat = remember { SimpleDateFormat("d MMM yyyy, h:mm a", Locale.US) }
+    val dateFormat = remember { SimpleDateFormat("yyyy.MM.dd", Locale.US) }
+    // Newest first, grouped under a date header
+    val grouped = history.groupBy { dateFormat.format(Date(it.time)) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 12.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "History",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = ResultText,
-                modifier = Modifier.weight(1f)
-            )
-            if (history.isNotEmpty()) {
-                TextButton(onClick = onClear, modifier = Modifier.testTag("calc_clear_history")) {
-                    Text("Clear", color = AccentBlue, fontSize = 15.sp)
-                }
-            }
-        }
-
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(HistoryPanelBg)
+    ) {
         if (history.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No calculations yet", color = MemoryText, fontSize = 15.sp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("No history", color = MemoryText, fontSize = 15.sp)
             }
         } else {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("calc_history_list")
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .testTag("calc_history_list"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                items(history) { item ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPick(item) }
-                            .padding(horizontal = 24.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.End
-                    ) {
+                grouped.forEach { (date, entries) ->
+                    item(key = "header_$date") {
                         Text(
-                            text = timeFormat.format(Date(item.time)),
-                            fontSize = 11.sp,
-                            color = MemoryText.copy(alpha = 0.8f),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            text = item.expression,
-                            fontSize = 17.sp,
-                            color = MemoryText,
+                            text = date,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AccentBlue,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            text = "= " + (item.result.replace('−', '-').toDoubleOrNull()
-                                ?.let { CalcEngine.toDisplay(it) } ?: item.result),
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = ResultText,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp)
                         )
                     }
-                    HorizontalDivider(
-                        color = KeyBg,
-                        modifier = Modifier.padding(horizontal = 24.dp)
-                    )
+                    items(entries, key = { "${it.time}_${it.expression}" }) { item ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onPick(item) }
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                text = formatExpression(item.expression),
+                                fontSize = 14.sp,
+                                color = MemoryText,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                text = "=" + (item.result.replace('−', '-').toDoubleOrNull()
+                                    ?.let { CalcEngine.toDisplay(it) } ?: item.result),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ResultText,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                 }
             }
+        }
+
+        // "Clear history" bar at the bottom of the panel
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(HistoryClearBg)
+                .clickable(enabled = history.isNotEmpty(), onClick = onClear)
+                .padding(vertical = 14.dp)
+                .testTag("calc_clear_history"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Clear history",
+                color = if (history.isNotEmpty()) AccentBlue else MemoryText,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
@@ -413,6 +495,36 @@ private fun CalcKey(label: String, style: KeyStyle, size: Dp, onClick: () -> Uni
             fontSize = (size.value * fontScale).sp,
             fontWeight = if (style == KeyStyle.Digit) FontWeight.Medium else FontWeight.Normal
         )
+    }
+}
+
+/** Small calculator icon shown while history is open (tap to go back to the keypad). */
+@Composable
+private fun KeypadIcon(color: Color) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val stroke = size.minDimension * 0.08f
+        val w = size.width * 0.62f
+        val h = size.height * 0.86f
+        val left = (size.width - w) / 2
+        val top = (size.height - h) / 2
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(left, top),
+            size = androidx.compose.ui.geometry.Size(w, h),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(stroke * 1.5f),
+            style = Stroke(width = stroke)
+        )
+        // Screen
+        drawLine(color, Offset(left + w * 0.25f, top + h * 0.24f), Offset(left + w * 0.75f, top + h * 0.24f), stroke, StrokeCap.Round)
+        // Buttons (3 x 3 dots)
+        val dot = stroke * 0.9f
+        for (r in 0..2) for (c in 0..2) {
+            drawCircle(
+                color = color,
+                radius = dot,
+                center = Offset(left + w * (0.27f + c * 0.23f), top + h * (0.48f + r * 0.17f))
+            )
+        }
     }
 }
 
