@@ -574,7 +574,7 @@ fun InvoiceCalculatorScreen(viewModel: InvoiceViewModel) {
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = if (isOverridden) "Manual Override" else "Auto-Selected (Tk 6k threshold)",
+                                    text = if (isOverridden) "Manual Override" else "Auto (High if final ৳500+)",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isOverridden) Color(0xFFD97706) else MaterialTheme.colorScheme.primary

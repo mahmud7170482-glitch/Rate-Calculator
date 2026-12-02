@@ -14,8 +14,10 @@ android {
     applicationId = "com.aistudio.invoicecalculator.bqtzxw"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    // Each GitHub Actions run bumps the version (1.0.<run number>)
+    val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+    versionCode = runNumber
+    versionName = "1.0.$runNumber"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

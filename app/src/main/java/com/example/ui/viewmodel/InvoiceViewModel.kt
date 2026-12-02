@@ -106,23 +106,13 @@ class InvoiceViewModel : ViewModel() {
         val taxableAmount = totalSoftware - totalBonus
 
         // Determine rate
-        // If user manually overrode rate, respect it.
-        // Otherwise, auto-set: if taxableAmount >= 6000, rate is 2.6212%, else 1.74%
-        val rate = state.manualRate ?: if (taxableAmount >= 6000.0) {
-            2.6212
-        } else {
-            1.74
-        }
+        // If the user manually picked a rate, respect it.
+        // Otherwise: High Tier when the FINAL invoice amount is ৳500 or more, else Low Tier.
+        val highFinal = finalTotalFor(taxableAmount, totalBonus, HIGH_TIER_RATE)
+        val rate = state.manualRate
+            ?: if (highFinal >= HIGH_TIER_MIN_FINAL) HIGH_TIER_RATE else LOW_TIER_RATE
 
-        // Net Base = Math.round(taxableAmount / (1 + rate / 100))
-        val denominator = 1.0 + (rate / 100.0)
-        val netBase = if (denominator > 0) {
-            (taxableAmount / denominator).roundToLong()
-        } else {
-            0L
-        }
-
-        // Final Invoice Total = netBase + totalBonus (parsed as rounded long)
+        val netBase = netBaseFor(taxableAmount, rate)
         val finalInvoiceTotal = netBase + totalBonus.roundToLong()
 
         return state.copy(
@@ -132,5 +122,23 @@ class InvoiceViewModel : ViewModel() {
             netBase = netBase,
             finalInvoiceTotal = finalInvoiceTotal
         )
+    }
+
+    // Net Base = round(taxableAmount / (1 + rate / 100))
+    private fun netBaseFor(taxableAmount: Double, rate: Double): Long {
+        val denominator = 1.0 + (rate / 100.0)
+        return if (denominator > 0) (taxableAmount / denominator).roundToLong() else 0L
+    }
+
+    // Final Invoice Total = netBase + totalBonus
+    private fun finalTotalFor(taxableAmount: Double, totalBonus: Double, rate: Double): Long {
+        return netBaseFor(taxableAmount, rate) + totalBonus.roundToLong()
+    }
+
+    companion object {
+        const val LOW_TIER_RATE = 1.74
+        const val HIGH_TIER_RATE = 2.6212
+        /** Final invoice amount (৳) at which the High Tier applies automatically. */
+        const val HIGH_TIER_MIN_FINAL = 500L
     }
 }

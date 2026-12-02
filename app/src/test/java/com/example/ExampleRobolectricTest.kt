@@ -32,14 +32,19 @@ class ExampleRobolectricTest {
   fun `verify auto-rate boundaries and taxable calculation`() {
     val viewModel = InvoiceViewModel()
     
-    // Set total software to 5000. Expected: total=5000, bonuses=0, taxable=5000 (< 6000 threshold)
-    // Rate should default to 1.74
-    viewModel.onSoftwareTotalChange("5000")
+    // Total 400 -> final amount below 500, so Low Tier 1.74%
+    viewModel.onSoftwareTotalChange("400")
     var state = viewModel.uiState.value
-    assertEquals(5000.0, state.taxableAmount, 0.001)
+    assertEquals(400.0, state.taxableAmount, 0.001)
     assertEquals(1.74, state.selectedRate, 0.001)
-    
-    // Set total software to 10000. Expected: total=10000, taxable=10000 (>= 6000 threshold)
+
+    // Total 600 -> final amount 585 (>= 500), so High Tier 2.6212%
+    viewModel.onSoftwareTotalChange("600")
+    state = viewModel.uiState.value
+    assertEquals(2.6212, state.selectedRate, 0.001)
+    assertEquals(585L, state.finalInvoiceTotal)
+
+    // Set total software to 10000. Final amount well above 500
     // Rate should default to 2.6212
     viewModel.onSoftwareTotalChange("10000")
     state = viewModel.uiState.value
@@ -70,7 +75,7 @@ class ExampleRobolectricTest {
     // Taxable Amount should be 10000 - 4000 = 6000
     assertEquals(6000.0, state.taxableAmount, 0.001)
     
-    // Taxable (=6000) >= 6000 -> Rate auto-switches to 2.6212%
+    // Final amount is above 500 -> Rate auto-switches to 2.6212%
     assertEquals(2.6212, state.selectedRate, 0.001)
     
     // Denominator = 1 + (2.6212 / 100) = 1.026212
