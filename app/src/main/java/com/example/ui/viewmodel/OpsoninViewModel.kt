@@ -1,6 +1,7 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +16,18 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.GregorianCalendar
+
+/** One day's value changing from [before] to [after] (values as typed, "" = empty). */
+data class DayChange(
+    val year: Int,
+    val monthIndex: Int,
+    val day: Int,
+    val before: String,
+    val after: String
+)
+
+/** One undo step; can cover several days (e.g. a CSV import). */
+data class UndoStep(val label: String, val changes: List<DayChange>)
 
 class OpsoninViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: OpsoninRepository
@@ -32,6 +45,67 @@ class OpsoninViewModel(application: Application) : AndroidViewModel(application)
 
     // Key is the day (1..31), Value is the user's typed string (supports responsive typing/backspace)
     val dayEntries = mutableStateMapOf<Int, String>()
+
+    /* ---------- Undo / Redo ---------- */
+    private val undoStack = mutableStateListOf<UndoStep>()
+    private val redoStack = mutableStateListOf<UndoStep>()
+    private val maxSteps = 100
+    /** While true, further typing in the same day is merged into the last undo step. */
+    private var typingGroupOpen = false
+
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+    val canRedo: Boolean get() = redoStack.isNotEmpty()
+
+    private fun pushStep(step: UndoStep) {
+        if (step.changes.all { it.before == it.after }) return
+        undoStack.add(step)
+        while (undoStack.size > maxSteps) undoStack.removeAt(0)
+        redoStack.clear()
+    }
+
+    fun undo() {
+        typingGroupOpen = false
+        val step = undoStack.removeLastOrNull() ?: return
+        redoStack.add(step)
+        applyChanges(step.changes.map { it.copy(before = it.after, after = it.before) }, "Undone: ${step.label}")
+    }
+
+    fun redo() {
+        typingGroupOpen = false
+        val step = redoStack.removeLastOrNull() ?: return
+        undoStack.add(step)
+        applyChanges(step.changes, "Redone: ${step.label}")
+    }
+
+    /** Writes the "after" values to the database and shows that month so the change is visible. */
+    private fun applyChanges(changes: List<DayChange>, status: String) {
+        viewModelScope.launch {
+            changes.forEach { c ->
+                repository.insertRecord(
+                    OpsoninRecord(
+                        year = c.year,
+                        monthName = monthNames[c.monthIndex],
+                        day = c.day,
+                        taka = c.after.toDoubleOrNull()
+                    )
+                )
+            }
+            val first = changes.firstOrNull() ?: return@launch
+            if (first.year == _selectedYear.value && first.monthIndex == _selectedMonthIndex.value) {
+                changes.forEach { c ->
+                    if (c.after.isEmpty()) dayEntries.remove(c.day) else dayEntries[c.day] = c.after
+                }
+            } else {
+                // Jump to the month that changed; it reloads from the database
+                _selectedYear.value = first.year
+                _selectedMonthIndex.value = first.monthIndex
+            }
+            _saveStatus.value = status
+        }
+    }
+
+    private fun formatTaka(v: Double): String =
+        if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 
     // Save status text tracker matching HTML
     private val _saveStatus = MutableStateFlow("Data loads automatically")
@@ -52,10 +126,12 @@ class OpsoninViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setMonth(index: Int) {
+        typingGroupOpen = false
         _selectedMonthIndex.value = index
     }
 
     fun setYear(year: Int) {
+        typingGroupOpen = false
         _selectedYear.value = year
     }
 
@@ -90,6 +166,23 @@ class OpsoninViewModel(application: Application) : AndroidViewModel(application)
 
     // Auto-save a day's input on change
     fun updateDayValue(day: Int, valueStr: String) {
+        val year0 = _selectedYear.value
+        val month0 = _selectedMonthIndex.value
+        val before = dayEntries[day] ?: ""
+
+        // Typing several characters in the same day counts as ONE undo step
+        val last = undoStack.lastOrNull()
+        val lastChange = last?.changes?.singleOrNull()
+        if (typingGroupOpen && lastChange != null &&
+            lastChange.year == year0 && lastChange.monthIndex == month0 && lastChange.day == day
+        ) {
+            undoStack[undoStack.lastIndex] = last.copy(changes = listOf(lastChange.copy(after = valueStr)))
+            redoStack.clear()
+        } else {
+            pushStep(UndoStep("day $day", listOf(DayChange(year0, month0, day, before, valueStr))))
+            typingGroupOpen = true
+        }
+
         dayEntries[day] = valueStr
         _saveStatus.value = "Auto-saving..."
 
@@ -126,6 +219,20 @@ class OpsoninViewModel(application: Application) : AndroidViewModel(application)
             val monthName = monthNames[monthIndex]
             val previous = repository.getRecord(year, monthName, day)?.taka ?: 0.0
             val newTotal = Math.round((previous + amount) * 100.0) / 100.0
+
+            typingGroupOpen = false
+            pushStep(
+                UndoStep(
+                    "calculator add to day $day",
+                    listOf(
+                        DayChange(
+                            year, monthIndex, day,
+                            before = if (previous == 0.0) "" else formatTaka(previous),
+                            after = formatTaka(newTotal)
+                        )
+                    )
+                )
+            )
 
             repository.insertRecord(
                 OpsoninRecord(year = year, monthName = monthName, day = day, taka = newTotal)
@@ -183,6 +290,18 @@ class OpsoninViewModel(application: Application) : AndroidViewModel(application)
                 val recordsToInsert = parsed.map { (day, valTaka) ->
                     OpsoninRecord(year, monthName, day, valTaka)
                 }
+
+                // Remember the old values so the whole import can be undone in one step
+                val monthIdx = _selectedMonthIndex.value
+                typingGroupOpen = false
+                pushStep(
+                    UndoStep(
+                        "CSV import",
+                        parsed.map { (day, valTaka) ->
+                            DayChange(year, monthIdx, day, dayEntries[day] ?: "", formatTaka(valTaka))
+                        }
+                    )
+                )
 
                 // Mass write/update to Room
                 repository.insertAll(recordsToInsert)

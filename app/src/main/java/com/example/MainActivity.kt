@@ -30,6 +30,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -193,6 +195,55 @@ private fun GlassNavigationBar(selectedTab: Int, onSelect: (Int) -> Unit) {
                 Spacer(Modifier.height(2.dp))
                 NavLabel(text = label, color = tint, selected = selected)
             }
+        }
+    }
+}
+
+/** Round frosted Undo / Redo button for the Opsonin header. */
+@Composable
+private fun UndoRedoButton(
+    redo: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tint = if (enabled) Color.White else Color.White.copy(alpha = 0.4f)
+    Box(
+        modifier = modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = if (enabled) 0.22f else 0.10f))
+            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer { scaleX = if (redo) -1f else 1f }
+        ) {
+            val stroke = size.minDimension * 0.11f
+            val w = size.width
+            val h = size.height
+            // Curved arrow pointing left (mirrored for redo)
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * 0.22f, h * 0.42f)
+                lineTo(w * 0.62f, h * 0.42f)
+                cubicTo(w * 0.92f, h * 0.42f, w * 0.92f, h * 0.84f, w * 0.62f, h * 0.84f)
+                lineTo(w * 0.40f, h * 0.84f)
+            }
+            drawPath(
+                path,
+                color = tint,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    join = androidx.compose.ui.graphics.StrokeJoin.Round
+                )
+            )
+            // Arrow head
+            drawLine(tint, Offset(w * 0.22f, h * 0.42f), Offset(w * 0.40f, h * 0.24f), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(tint, Offset(w * 0.22f, h * 0.42f), Offset(w * 0.40f, h * 0.60f), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 }
@@ -1883,19 +1934,42 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                 .background(com.example.ui.theme.Glass.HeaderBrush)
                 .padding(vertical = 16.dp, horizontal = 20.dp)
         ) {
-            Column {
-                Text(
-                    text = "OPSONIN LC DATA",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.SansSerif
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "OPSONIN LC DATA",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                    Text(
+                        text = saveStatus,
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+                UndoRedoButton(
+                    redo = false,
+                    enabled = viewModel.canUndo,
+                    onClick = {
+                        focusManager.clearFocus()
+                        viewModel.undo()
+                    },
+                    modifier = Modifier.testTag("opsonin_undo")
                 )
-                Text(
-                    text = saveStatus,
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
+                Spacer(Modifier.width(8.dp))
+                UndoRedoButton(
+                    redo = true,
+                    enabled = viewModel.canRedo,
+                    onClick = {
+                        focusManager.clearFocus()
+                        viewModel.redo()
+                    },
+                    modifier = Modifier.testTag("opsonin_redo")
                 )
             }
         }
