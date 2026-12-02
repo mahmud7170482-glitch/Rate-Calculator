@@ -70,13 +70,14 @@ class MainActivity : ComponentActivity() {
     private val doctorViewModel: DoctorViewModel by viewModels()
     private val opsoninViewModel: OpsoninViewModel by viewModels()
     private val settingsViewModel: com.example.ui.viewmodel.SettingsViewModel by viewModels()
+    private val calculatorViewModel: com.example.ui.viewmodel.CalculatorViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
-                MainAppContainer(invoiceViewModel, doctorViewModel, opsoninViewModel, settingsViewModel)
+                MainAppContainer(invoiceViewModel, doctorViewModel, opsoninViewModel, settingsViewModel, calculatorViewModel)
             }
         }
     }
@@ -87,9 +88,10 @@ fun MainAppContainer(
     invoiceViewModel: InvoiceViewModel,
     doctorViewModel: DoctorViewModel,
     opsoninViewModel: OpsoninViewModel,
-    settingsViewModel: com.example.ui.viewmodel.SettingsViewModel
+    settingsViewModel: com.example.ui.viewmodel.SettingsViewModel,
+    calculatorViewModel: com.example.ui.viewmodel.CalculatorViewModel
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: Invoice, 1: Doctors, 2: Opsonin, 3: Settings, 4: Calculator (shown before Settings)
+    var selectedTab by remember { mutableIntStateOf(4) } // 4: Calculator (first, default), 0: Invoice, 1: Doctors, 2: Opsonin, 3: Settings
 
     Scaffold(
         modifier = Modifier.fillMaxSize().testTag("main_scaffold_root"),
@@ -99,6 +101,25 @@ fun MainAppContainer(
                 tonalElevation = 8.dp,
                 modifier = Modifier.testTag("app_navigation_bar")
             ) {
+                NavigationBarItem(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Calculator"
+                        )
+                    },
+                    label = { Text("Calculator", fontWeight = FontWeight.SemiBold, maxLines = 1) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFF10B981),
+                        selectedTextColor = Color(0xFF10B981),
+                        unselectedIconColor = Color.Gray,
+                        unselectedTextColor = Color.Gray,
+                        indicatorColor = Color(0xFF10B981).copy(alpha = 0.15f)
+                    ),
+                    modifier = Modifier.testTag("nav_calculator")
+                )
                 NavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
@@ -157,25 +178,6 @@ fun MainAppContainer(
                     modifier = Modifier.testTag("nav_opsonin_lc")
                 )
                 NavigationBarItem(
-                    selected = selectedTab == 4,
-                    onClick = { selectedTab = 4 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Calculator"
-                        )
-                    },
-                    label = { Text("Calculator", fontWeight = FontWeight.SemiBold, maxLines = 1) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color(0xFF10B981),
-                        selectedTextColor = Color(0xFF10B981),
-                        unselectedIconColor = Color.Gray,
-                        unselectedTextColor = Color.Gray,
-                        indicatorColor = Color(0xFF10B981).copy(alpha = 0.15f)
-                    ),
-                    modifier = Modifier.testTag("nav_calculator")
-                )
-                NavigationBarItem(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
                     icon = {
@@ -207,7 +209,7 @@ fun MainAppContainer(
                 1 -> DoctorDirectoryScreen(doctorViewModel)
                 2 -> OpsoninLcScreen(opsoninViewModel)
                 3 -> com.example.ui.screens.SettingsScreen(settingsViewModel)
-                4 -> com.example.ui.screens.CalculatorScreen(opsoninViewModel)
+                4 -> com.example.ui.screens.CalculatorScreen(calculatorViewModel, opsoninViewModel)
             }
         }
     }
