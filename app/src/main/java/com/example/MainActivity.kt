@@ -110,7 +110,7 @@ fun MainAppContainer(
                             contentDescription = "Calculator"
                         )
                     },
-                    label = { Text("Calculator", fontWeight = FontWeight.SemiBold, maxLines = 1) },
+                    label = { NavLabel("Calculator") },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Color(0xFF10B981),
                         selectedTextColor = Color(0xFF10B981),
@@ -129,7 +129,7 @@ fun MainAppContainer(
                             contentDescription = "Invoice Calculator"
                         )
                     },
-                    label = { Text("Invoice Calc", fontWeight = FontWeight.SemiBold) },
+                    label = { NavLabel("Invoice") },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -148,7 +148,7 @@ fun MainAppContainer(
                             contentDescription = "Doctor Directory"
                         )
                     },
-                    label = { Text("Doctors", fontWeight = FontWeight.SemiBold) },
+                    label = { NavLabel("Doctors") },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = DoctorIndigo,
                         selectedTextColor = DoctorIndigo,
@@ -167,7 +167,7 @@ fun MainAppContainer(
                             contentDescription = "Opsonin LC Ledger"
                         )
                     },
-                    label = { Text("Opsonin LC", fontWeight = FontWeight.SemiBold) },
+                    label = { NavLabel("Opsonin") },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Color(0xFF10B981),
                         selectedTextColor = Color(0xFF10B981),
@@ -186,7 +186,7 @@ fun MainAppContainer(
                             contentDescription = "Settings"
                         )
                     },
-                    label = { Text("Settings", fontWeight = FontWeight.SemiBold) },
+                    label = { NavLabel("Settings") },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -213,6 +213,19 @@ fun MainAppContainer(
             }
         }
     }
+}
+
+/** Bottom bar label: one line, small enough that all five tabs fit. */
+@Composable
+private fun NavLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        softWrap = false,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+    )
 }
 
 /* ==========================================================
