@@ -10,6 +10,10 @@ class OpsoninRepository(private val opsoninDao: OpsoninDao) {
         return opsoninDao.getRecordsForMonth(year, monthName)
     }
 
+    suspend fun getRecord(year: Int, monthName: String, day: Int): OpsoninRecord? {
+        return opsoninDao.getRecord(year, monthName, day)
+    }
+
     fun getAllRecords(): Flow<List<OpsoninRecord>> {
         return opsoninDao.getAllRecords()
     }

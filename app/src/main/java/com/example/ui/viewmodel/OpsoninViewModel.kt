@@ -110,6 +110,36 @@ class OpsoninViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Adds [amount] to whatever is already stored for the given date (used by the
+     * Calculator tab). [monthIndex] is 0-based (0 = January).
+     * [onDone] receives the previous and new totals for that day.
+     */
+    fun addAmountToDay(
+        year: Int,
+        monthIndex: Int,
+        day: Int,
+        amount: Double,
+        onDone: (previous: Double, newTotal: Double) -> Unit
+    ) {
+        viewModelScope.launch {
+            val monthName = monthNames[monthIndex]
+            val previous = repository.getRecord(year, monthName, day)?.taka ?: 0.0
+            val newTotal = Math.round((previous + amount) * 100.0) / 100.0
+
+            repository.insertRecord(
+                OpsoninRecord(year = year, monthName = monthName, day = day, taka = newTotal)
+            )
+
+            // Keep the Opsonin LC tab in sync if it's showing the same month
+            if (year == _selectedYear.value && monthIndex == _selectedMonthIndex.value) {
+                dayEntries[day] = if (newTotal % 1.0 == 0.0) newTotal.toLong().toString() else newTotal.toString()
+                _saveStatus.value = "Added from calculator"
+            }
+            onDone(previous, newTotal)
+        }
+    }
+
     // Explicit manual save option requested by user
     fun manualSave(onSuccess: () -> Unit = {}) {
         viewModelScope.launch {

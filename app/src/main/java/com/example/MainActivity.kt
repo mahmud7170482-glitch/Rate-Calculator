@@ -89,7 +89,7 @@ fun MainAppContainer(
     opsoninViewModel: OpsoninViewModel,
     settingsViewModel: com.example.ui.viewmodel.SettingsViewModel
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: Invoice, 1: Doctors, 2: Opsonin, 3: Settings
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: Invoice, 1: Doctors, 2: Opsonin, 3: Settings, 4: Calculator (shown before Settings)
 
     Scaffold(
         modifier = Modifier.fillMaxSize().testTag("main_scaffold_root"),
@@ -157,6 +157,25 @@ fun MainAppContainer(
                     modifier = Modifier.testTag("nav_opsonin_lc")
                 )
                 NavigationBarItem(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Calculator"
+                        )
+                    },
+                    label = { Text("Calculator", fontWeight = FontWeight.SemiBold, maxLines = 1) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFF10B981),
+                        selectedTextColor = Color(0xFF10B981),
+                        unselectedIconColor = Color.Gray,
+                        unselectedTextColor = Color.Gray,
+                        indicatorColor = Color(0xFF10B981).copy(alpha = 0.15f)
+                    ),
+                    modifier = Modifier.testTag("nav_calculator")
+                )
+                NavigationBarItem(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
                     icon = {
@@ -188,6 +207,7 @@ fun MainAppContainer(
                 1 -> DoctorDirectoryScreen(doctorViewModel)
                 2 -> OpsoninLcScreen(opsoninViewModel)
                 3 -> com.example.ui.screens.SettingsScreen(settingsViewModel)
+                4 -> com.example.ui.screens.CalculatorScreen(opsoninViewModel)
             }
         }
     }

@@ -11,6 +11,9 @@ interface OpsoninDao {
     @Query("SELECT * FROM opsonin_records WHERE year = :year AND monthName = :monthName ORDER BY day ASC")
     suspend fun getRecordsForMonth(year: Int, monthName: String): List<OpsoninRecord>
 
+    @Query("SELECT * FROM opsonin_records WHERE year = :year AND monthName = :monthName AND day = :day LIMIT 1")
+    suspend fun getRecord(year: Int, monthName: String, day: Int): OpsoninRecord?
+
     @Query("SELECT * FROM opsonin_records ORDER BY year DESC, day ASC")
     fun getAllRecords(): Flow<List<OpsoninRecord>>
 
