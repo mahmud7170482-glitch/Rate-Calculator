@@ -104,6 +104,25 @@ class OpsoninViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** Text for the confirmation box, e.g. "Day 5 December 2026: ৳1500 → empty". */
+    fun undoPreview(): String? = undoStack.lastOrNull()?.let { describe(it, undo = true) }
+    fun redoPreview(): String? = redoStack.lastOrNull()?.let { describe(it, undo = false) }
+
+    private fun describe(step: UndoStep, undo: Boolean): String {
+        fun show(v: String) = if (v.isEmpty()) "empty" else "৳$v"
+        val changes = step.changes
+        return if (changes.size == 1) {
+            val c = changes[0]
+            val from = if (undo) c.after else c.before
+            val to = if (undo) c.before else c.after
+            "Day ${c.day} ${monthNames[c.monthIndex]} ${c.year}:\n${show(from)}  →  ${show(to)}"
+        } else {
+            val c = changes[0]
+            "${step.label.replaceFirstChar { it.uppercase() }}: ${changes.size} days in " +
+                "${monthNames[c.monthIndex]} ${c.year} will be " + if (undo) "restored to their old values." else "set again."
+        }
+    }
+
     private fun formatTaka(v: Double): String =
         if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 

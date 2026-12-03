@@ -1833,6 +1833,7 @@ fun formatWhole(value: Long): String {
 fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    var pendingUndoRedo by remember { mutableStateOf<String?>(null) }
 
     val selectedMonthIndex by viewModel.selectedMonthIndex.collectAsStateWithLifecycle()
     val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
@@ -1926,6 +1927,48 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
             .fillMaxSize()
             .background(Color.Transparent)
     ) {
+        // Confirmation box before Undo / Redo
+        pendingUndoRedo?.let { kind ->
+            val isUndo = kind == "undo"
+            val preview = if (isUndo) viewModel.undoPreview() else viewModel.redoPreview()
+            if (preview == null) {
+                pendingUndoRedo = null
+            } else {
+                AlertDialog(
+                    onDismissRequest = { pendingUndoRedo = null },
+                    title = {
+                        Text(
+                            if (isUndo) "Undo this change?" else "Redo this change?",
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    text = { Text(preview, fontSize = 15.sp) },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                if (isUndo) viewModel.undo() else viewModel.redo()
+                                pendingUndoRedo = null
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565E8)),
+                            modifier = Modifier.testTag("opsonin_undo_redo_confirm")
+                        ) {
+                            Text(if (isUndo) "Undo" else "Redo", fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = { pendingUndoRedo = null },
+                            modifier = Modifier.testTag("opsonin_undo_redo_cancel")
+                        ) {
+                            Text("Cancel")
+                        }
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = Color.White
+                )
+            }
+        }
+
         // App Header Banner in the blue glass style
         Box(
             modifier = Modifier
@@ -1957,7 +2000,7 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                     enabled = viewModel.canUndo,
                     onClick = {
                         focusManager.clearFocus()
-                        viewModel.undo()
+                        pendingUndoRedo = "undo"
                     },
                     modifier = Modifier.testTag("opsonin_undo")
                 )
@@ -1967,7 +2010,7 @@ fun OpsoninLcScreen(viewModel: com.example.ui.viewmodel.OpsoninViewModel) {
                     enabled = viewModel.canRedo,
                     onClick = {
                         focusManager.clearFocus()
-                        viewModel.redo()
+                        pendingUndoRedo = "redo"
                     },
                     modifier = Modifier.testTag("opsonin_redo")
                 )
